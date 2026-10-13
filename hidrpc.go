@@ -23,7 +23,7 @@ func handleHidRPCMessage(message hidrpc.Message, session *Session, admission uin
 			logger.Warn().Err(err).Msg("failed to marshal handshake message")
 			return
 		}
-		if err := session.HidChannel.Send(message); err != nil {
+		if err := session.sendHID(message); err != nil {
 			logger.Warn().Err(err).Msg("failed to send handshake message")
 			return
 		}
@@ -228,11 +228,11 @@ func reportHidRPC(params any, session *Session) {
 		return
 	}
 
-	if !session.hidRPCAvailable || session.HidChannel == nil {
-		// Expected during WebRTC handshake before HID channel is ready
+	if !session.hidRPCAvailable || !session.hidReady() {
+		// Expected during the handshake before the HID channel is ready
 		logger.Debug().
 			Bool("hidRPCAvailable", session.hidRPCAvailable).
-			Bool("HidChannel", session.HidChannel != nil).
+			Bool("hidReady", session.hidReady()).
 			Msg("HID RPC is not available, skipping reportHidRPC")
 		return
 	}
@@ -262,7 +262,7 @@ func reportHidRPC(params any, session *Session) {
 		return
 	}
 
-	if err := session.HidChannel.Send(message); err != nil {
+	if err := session.sendHID(message); err != nil {
 		if errors.Is(err, io.ErrClosedPipe) {
 			logger.Debug().Err(err).Msg("HID RPC channel closed, skipping reportHidRPC")
 			return

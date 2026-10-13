@@ -198,7 +198,7 @@ func (s *osServicesService) VideoStopped() {
 func (s *osServicesService) FrameReserve(length int) ([]byte, bool) {
 	v := &s.video
 	session := currentSession
-	if session == nil || session.VideoTrack == nil {
+	if !session.hasVideo() {
 		return nil, false
 	}
 	if int(v.reserved.Load())+len(v.frames) >= guestFrameQueue {
@@ -255,7 +255,7 @@ func (s *osServicesService) KeyframeWanted() uint32 {
 	v := &s.video
 	// Without a browser, no frame answers the request. The request stays
 	// for the next browser.
-	if session := currentSession; session == nil || session.VideoTrack == nil {
+	if !currentSession.hasVideo() {
 		return 0
 	}
 	v.keyMu.Lock()
@@ -288,7 +288,7 @@ func (v *guestVideo) writer() {
 			wantCodec = osservices.CodecH265
 		}
 		switch {
-		case session == nil || session.VideoTrack == nil || f.codec != wantCodec || !v.owned.Load():
+		case !session.hasVideo() || f.codec != wantCodec || !v.owned.Load():
 		case !f.keyframe && v.needKeyframe.Load():
 		default:
 			if f.keyframe {

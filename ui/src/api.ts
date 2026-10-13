@@ -29,3 +29,12 @@ export async function localLoginPath(unauthorized: Response) {
   } | null;
   return body?.code === "session_expired" ? sessionExpiredLoginPath : "/login-local";
 }
+
+// Browsers hide the HTTP status of a failed WebSocket handshake, so probe the
+// local HTTP API to tell an expired login from an unreachable device.
+export async function leaveIfLoggedOut(signal: AbortSignal) {
+  const response = await fetch("/device", { cache: "no-store", signal });
+  if (response.status === 401 && !signal.aborted) {
+    window.location.assign(await localLoginPath(response));
+  }
+}

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import { useJsonRpc } from "@hooks/useJsonRpc";
 import { useRTCStore } from "@hooks/stores";
+import type { DataChannelLike } from "@/transport/types";
 
 interface PauseLeases {
   view: number;
@@ -9,7 +10,7 @@ interface PauseLeases {
   sent: string;
 }
 
-const pauseLeases = new WeakMap<RTCDataChannel, PauseLeases>();
+const pauseLeases = new WeakMap<DataChannelLike, PauseLeases>();
 
 /**
  * Pauses the device's video stream while a memory-hungry view is mounted,

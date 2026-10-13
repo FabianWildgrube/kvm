@@ -189,7 +189,7 @@ func (s *Session) endForExpiredLogin() {
 		if s.signaling != nil {
 			_ = s.signaling.Close(signalingStatusSessionExpired, "session expired")
 		}
-		_ = s.peerConnection.Close()
+		s.closeTransport()
 	}()
 }
 

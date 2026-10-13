@@ -4,13 +4,14 @@ import { create } from "zustand";
 import { useRTCStore } from "@/hooks/stores";
 import type { KeyboardLayout } from "@/keyboardLayouts";
 import notifications from "@/notifications";
+import type { DataChannelLike } from "@/transport/types";
 import { callJsonRpc } from "@/utils/jsonrpc";
 import { m } from "@localizations/messages.js";
 
 const useKeyboardLayoutStore = create<{ layout: KeyboardLayout | null }>(() => ({ layout: null }));
 
 let latestRequest = 0;
-let loadedChannel: RTCDataChannel | null = null;
+let loadedChannel: DataChannelLike | null = null;
 
 export async function loadKeyboardLayout() {
   const request = ++latestRequest;

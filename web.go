@@ -221,6 +221,10 @@ func setupRouter() *gin.Engine {
 	protected.Use(protectedMiddleware())
 	{
 		protected.GET(localSignalingPath, handleLocalWebRTCSignal)
+		// Fallback transport for networks where WebRTC cannot connect at
+		// all. Same origin, same port, client-initiated; see
+		// websocket_stream.go.
+		protected.GET(streamSocketPath, handleStreamWebSocket)
 		protected.GET("/webrtc/stats", handleWebRTCStats)
 		protected.GET(cameraSocketPath, handleCameraSocket)
 		protected.POST("/cloud/register", jsonBodyMiddleware(), handleCloudRegister)
@@ -507,8 +511,11 @@ func handleWebRTCSignalWsMessages(
 
 			l.Info().Str("data", fmt.Sprintf("%v", candidate)).Msg("unmarshalled incoming ICE candidate")
 
-			if currentSession == nil {
-				l.Warn().Msg("no current session, skipping incoming ICE candidate")
+			if currentSession == nil || currentSession.peerConnection == nil {
+				// A WebSocket-transport session has no peer connection, so a
+				// late candidate from a WebRTC attempt it replaced has
+				// nowhere to go.
+				l.Warn().Msg("no current WebRTC session, skipping incoming ICE candidate")
 				continue
 			}
 
@@ -590,7 +597,7 @@ func protectedMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		if c.FullPath() != localSignalingPath {
+		if path := c.FullPath(); path != localSignalingPath && path != streamSocketPath {
 			recordLocalAuthActivity()
 		}
 		c.Next()

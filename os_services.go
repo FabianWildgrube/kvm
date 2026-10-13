@@ -730,7 +730,7 @@ func osServicesBrowserChanged(session *Session) {
 }
 
 func (s *osServicesService) browserChanged(session *Session) {
-	if session.VideoTrack == nil {
+	if !session.hasVideo() {
 		return
 	}
 	s.applySettingsFor(session)

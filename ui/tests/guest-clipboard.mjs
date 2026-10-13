@@ -63,6 +63,7 @@ deps["@/notifications"] = {
 deps["@localizations/messages.js"] = {
   m: new Proxy({}, { get: (_, key) => params => `${String(key)} ${JSON.stringify(params ?? {})}` }),
 };
+deps["@/transport/types"] = {}; // Types only.
 deps["@/utils/jsonrpc"] = await load("../src/utils/jsonrpc.ts");
 deps["@hooks/useJsonRpc"] = await load("../src/hooks/useJsonRpc.ts");
 const { default: useGuestClipboard } = await load("../src/hooks/useGuestClipboard.ts");

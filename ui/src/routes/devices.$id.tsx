@@ -71,6 +71,8 @@ import type { UsbDeviceConfig } from "@components/UsbDeviceSetting";
 import useKeyboard from "@hooks/useKeyboard";
 import { registerTestHandlers, cleanupTestHooks } from "@/test/testHooks";
 import { useSignaling } from "@/webrtc/signaling";
+import { isWsTransportForced, useWsStreamTransport } from "@hooks/useWsStreamTransport";
+import { MsePlayer } from "@/transport/msePlayer";
 
 export type AuthMode = "password" | "noPassword" | null;
 
@@ -295,17 +297,35 @@ export default function KvmIdRoute() {
     [iceConfig?.iceServers],
   );
 
+  // Fall back to the WebSocket transport when WebRTC cannot connect. On a
+  // network that reaches the device through an application-level tunnel
+  // there is no IP path for ICE to pair, so retrying cannot help; the
+  // fallback rides the same connection that served this page. Forcing it
+  // skips the doomed WebRTC attempt entirely.
+  const forceWsTransport = useMemo(() => isWsTransportForced(), []);
+  const [webrtcFailed, setWebrtcFailed] = useState(false);
+  const onConnectionFailed = useCallback(() => {
+    if (!useUiStore.getState().rebootState?.isRebooting) setWebrtcFailed(true);
+  }, []);
+  const wsFallback = isOnDevice && MsePlayer.isSupported() && (forceWsTransport || webrtcFailed);
+  const isOtherSession = location.pathname.includes("other-session");
+
   const { connect: setupPeerConnection, socketOpen } = useSignaling({
     deviceId: params.id,
     iceServers,
     onPeerConnection: attachPeerConnection,
+    onConnectionFailed,
+    enabled: !wsFallback,
   });
+
+  // Reconnecting after a takeover would take the session back from the other tab.
+  useWsStreamTransport(wsFallback && !isOtherSession);
 
   useConnectionStats();
   useDiagnosisEngine({
     deviceId: params.id,
     socketOpen,
-    paused: location.pathname.includes("other-session"),
+    paused: isOtherSession,
   });
 
   // For some reason, we have to have this unmount separate from the cleanup effect above
@@ -738,7 +758,6 @@ export default function KvmIdRoute() {
   const { isFailsafeMode, reason: failsafeReason } = useFailsafeModeStore();
 
   const ConnectionStatusElement = useMemo(() => {
-    const isOtherSession = location.pathname.includes("other-session");
     if (isOtherSession) return null;
 
     // Rebooting takes priority over connection status
@@ -758,7 +777,7 @@ export default function KvmIdRoute() {
 
     return null;
   }, [
-    location.pathname,
+    isOtherSession,
     rebootState?.isRebooting,
     rebootState?.postRebootAction,
     params.id,

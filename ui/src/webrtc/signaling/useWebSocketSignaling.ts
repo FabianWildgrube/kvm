@@ -3,7 +3,7 @@ import { useLocation } from "react-router";
 import pkg from "react-use-websocket";
 
 import { CLOUD_API } from "@/ui.config";
-import { localLoginPath, sessionExpiredLoginPath } from "@/api";
+import { leaveIfLoggedOut, sessionExpiredLoginPath } from "@/api";
 import { isOnDevice } from "@/main";
 import { useRTCStore, useUiStore } from "@hooks/stores";
 import { useDeviceUiNavigation } from "@hooks/useAppNavigation";
@@ -57,6 +57,8 @@ export const useWebSocketSignaling: SignalingHook = ({
   deviceId,
   iceServers,
   onPeerConnection,
+  onConnectionFailed,
+  enabled,
 }) => {
   const { setPeerConnection, peerConnectionState, setPeerConnectionState, setMediaStream } =
     useRTCStore();
@@ -142,8 +144,9 @@ export const useWebSocketSignaling: SignalingHook = ({
     function cleanupAndStopReconnecting() {
       console.log("Closing peer connection");
       retirePeer();
+      onConnectionFailed?.();
     },
-    [retirePeer],
+    [onConnectionFailed, retirePeer],
   );
 
   const setRemoteSessionDescription = useCallback(
@@ -220,20 +223,12 @@ export const useWebSocketSignaling: SignalingHook = ({
   useEffect(() => () => authCheckRef.current?.abort(), []);
 
   const checkLocalSession = useCallback(async () => {
-    // Browsers hide the HTTP status of a failed WebSocket handshake. Probe
-    // the local HTTP API so an expired login does not look like an ICE failure.
     if (!isOnDevice || authCheckRef.current) return;
     const controller = new AbortController();
     authCheckRef.current = controller;
     const timeout = setTimeout(() => controller.abort(), 5000);
     try {
-      const response = await fetch("/device", {
-        cache: "no-store",
-        signal: controller.signal,
-      });
-      if (response.status === 401 && !controller.signal.aborted) {
-        window.location.assign(await localLoginPath(response));
-      }
+      await leaveIfLoggedOut(controller.signal);
     } catch {
       // A reboot or network interruption should keep the normal retry path.
     } finally {
@@ -250,10 +245,17 @@ export const useWebSocketSignaling: SignalingHook = ({
 
   const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 
+  // A null URL tells react-use-websocket not to connect at all, which is how
+  // the adapter stays dormant when another transport owns the session.
+  const signalingUrl =
+    enabled === false
+      ? null
+      : isOnDevice
+        ? `${wsProtocol}//${window.location.host}/webrtc/signaling/client`
+        : `${CLOUD_API.replace("http", "ws")}/webrtc/signaling/client?id=${deviceId}`;
+
   const { sendMessage, getWebSocket, readyState } = useWebSocket(
-    isOnDevice
-      ? `${wsProtocol}//${window.location.host}/webrtc/signaling/client`
-      : `${CLOUD_API.replace("http", "ws")}/webrtc/signaling/client?id=${deviceId}`,
+    signalingUrl,
     {
       heartbeat: true,
       retryOnError: true,
@@ -273,6 +275,9 @@ export const useWebSocketSignaling: SignalingHook = ({
       onClose(event: WebSocketEventMap["close"]) {
         console.debug("[Websocket] onClose", event);
         endVersionCheck();
+        // Disabling the adapter closes the socket; the connection state then
+        // belongs to the other transport.
+        if (enabled === false) return;
         retirePeer(willReconnect(event) ? "connecting" : "closed");
         if (event.code === 4003) {
           window.location.assign(sessionExpiredLoginPath);
@@ -529,8 +534,9 @@ export const useWebSocketSignaling: SignalingHook = ({
       setPeerConnectionState("new");
       return;
     }
+    if (enabled === false) return;
     await setupPeerConnection();
-  }, [setupPeerConnection, setPeerConnectionState]);
+  }, [enabled, setupPeerConnection, setPeerConnectionState]);
 
   return { connect, socketOpen: readyState === WebSocket.OPEN };
 };

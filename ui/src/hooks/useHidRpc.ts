@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { Logger } from "tslog";
 
 import { useRTCStore } from "@hooks/stores";
+import type { DataChannelLike } from "@/transport/types";
 
 import {
   CancelKeyboardMacroReportMessage,
@@ -33,7 +34,7 @@ const HANDSHAKE_MAX_ATTEMPTS = 10;
 const logger = new Logger({ name: "hidrpc" });
 
 export function doRpcHidHandshake(
-  rpcHidChannel: RTCDataChannel,
+  rpcHidChannel: DataChannelLike,
   setRpcHidProtocolVersion: (version: number | null) => void,
 ) {
   let attempts = 0;

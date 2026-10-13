@@ -7,6 +7,7 @@ import (
 	"github.com/jetkvm/kvm/internal/diagnostics"
 	"github.com/jetkvm/kvm/internal/native"
 	"github.com/jetkvm/kvm/internal/sync"
+	"github.com/jetkvm/kvm/internal/videofanout"
 
 	"github.com/Masterminds/semver/v3"
 )
@@ -14,6 +15,11 @@ import (
 var (
 	nativeInstance native.NativeInterface
 	nativeCmdLock  = sync.Mutex{}
+
+	// videoHub distributes encoded frames to consumers other than the
+	// WebRTC track, currently the WebSocket transport. It is inert until
+	// something subscribes.
+	videoHub = videofanout.NewHub()
 )
 
 func initNative(systemVersion *semver.Version, appVersion *semver.Version) {
@@ -73,7 +79,7 @@ func initNative(systemVersion *semver.Version, appVersion *semver.Version) {
 				return
 			}
 			session := currentSession
-			if session == nil || session.VideoTrack == nil {
+			if !session.hasVideo() {
 				return
 			}
 			if err := session.writeVideoFrame(videoClockHardware, frame, pts); err != nil {

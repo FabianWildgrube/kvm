@@ -63,10 +63,9 @@ func takeOverCurrentSession(next *Session) {
 	releasePersonControl(prev)
 	writeJSONRPCEvent("otherSessionConnected", nil, prev)
 	releaseHeldInput()
-	peerConn := prev.peerConnection
 	go func() {
 		time.Sleep(1 * time.Second)
-		_ = peerConn.Close()
+		prev.closeTransport()
 	}()
 }
 

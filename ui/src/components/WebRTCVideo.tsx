@@ -1059,7 +1059,7 @@ export default function WebRTCVideo({
         })}
       >
         <div className="flex flex-col">
-          <fieldset disabled={peerConnection?.connectionState !== "connected"} className="contents">
+          <fieldset disabled={peerConnectionState !== "connected"} className="contents">
             <Actionbar requestFullscreen={requestFullscreen} />
             <MacroBar />
           </fieldset>
@@ -1114,7 +1114,7 @@ export default function WebRTCVideo({
                         enabled={mouseMode === "absolute" && !isOcrMode && !watching}
                         send={absMouseMoveHandler}
                       />
-                      {peerConnection?.connectionState == "connected" && !hasConnectionIssues && (
+                      {peerConnectionState === "connected" && !hasConnectionIssues && (
                         <div
                           style={{ animationDuration: "500ms" }}
                           className="pointer-events-none absolute inset-0 flex animate-slideUpFade items-center justify-center"

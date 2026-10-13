@@ -40,6 +40,11 @@ type Session struct {
 	HidChannel               *webrtc.DataChannel
 	shouldUmountVirtualMedia bool
 
+	// ws is set instead of the data channels above when the session is
+	// carried by the WebSocket transport. Exactly one of the two is in use
+	// for the life of a session; see session.go.
+	ws *wsTransport
+
 	rpcQueue chan webrtc.DataChannelMessage
 
 	hidRPCAvailable          bool
@@ -91,6 +96,10 @@ func (s *Session) writeVideoFrame(source videoClockSource, frame []byte, pts tim
 		if step > 0 {
 			step = rtpclock.RestartStep
 		}
+	}
+	if s.ws != nil {
+		videoHub.Publish(frame, step)
+		return nil
 	}
 	if step > 0 {
 		if err := s.VideoTrack.WriteSample(media.Sample{Duration: step}); err != nil {
@@ -644,40 +653,12 @@ func newSession(config SessionConfig) (*Session, error) {
 		return nil, err
 	}
 
-	session := &Session{
-		peerConnection: peerConnection,
-		videoTap:       videoTap,
-		done:           make(chan struct{}),
-		rpcQueue:       make(chan webrtc.DataChannelMessage, 256),
-	}
+	session := newBaseSession()
+	session.peerConnection = peerConnection
+	session.videoTap = videoTap
 	if !config.IsCloud {
 		session.local = true
 		session.signaling = config.ws
-	}
-	session.initQueues()
-	session.initKeysDownStateQueue()
-
-	rpcQueue := session.rpcQueue
-	go func() {
-		for {
-			select {
-			case <-session.done:
-				return
-			default:
-			}
-
-			select {
-			case <-session.done:
-				return
-			case msg := <-rpcQueue:
-				// TODO: only use goroutine if the task is asynchronous
-				go onRPCMessage(msg, session)
-			}
-		}
-	}()
-
-	for _, queue := range session.hidQueue {
-		go session.handleHidQueue(queue)
 	}
 
 	peerConnection.OnDataChannel(func(d *webrtc.DataChannel) {

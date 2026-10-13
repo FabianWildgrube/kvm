@@ -15,6 +15,18 @@ import { POLL_MS } from "@/connection/quality";
 
 const SELF_TEST_DELAY_MS = 2000;
 const RATE_WINDOW_MS = 2000;
+// These facts only describe WebRTC. The WebSocket fallback has no peer to
+// read them from, so only the connection and HDMI questions apply to it.
+const WS_TRANSPORT_FACTS = {
+  webrtcSupported: true,
+  h264Supported: true,
+  socketOpen: true,
+  answerState: "accepted",
+  iceWasConnected: true,
+  receivingBytes: true,
+  decodingFrames: true,
+  videoPlaying: true,
+} satisfies Partial<Facts>;
 const RESUME_GRACE_MS = RATE_WINDOW_MS + POLL_MS;
 const FIRST_STATS_QUESTION = 7;
 const PROBE_TIMEOUT_MS = 2000;
@@ -271,6 +283,7 @@ export function useDiagnosisEngine({
 }) {
   const peerConnection = useRTCStore(state => state.peerConnection);
   const peerConnectionState = useRTCStore(state => state.peerConnectionState);
+  const wsTransportActive = useRTCStore(state => state.wsTransportActive);
   const rpcOpen = useRTCStore(state => state.rpcDataChannel?.readyState === "open");
   const hdmiState = useVideoStore(state => state.hdmiState);
   const usbState = useHidStore(state => state.usbState);
@@ -319,6 +332,7 @@ export function useDiagnosisEngine({
       edidIsDefault,
       ...video,
       playError,
+      ...(wsTransportActive ? WS_TRANSPORT_FACTS : {}),
     }),
     [
       environment,
@@ -336,6 +350,7 @@ export function useDiagnosisEngine({
       edidIsDefault,
       video,
       playError,
+      wsTransportActive,
     ],
   );
 
